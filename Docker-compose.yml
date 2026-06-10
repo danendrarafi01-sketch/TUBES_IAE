@@ -1,0 +1,152 @@
+services:
+  # Databases
+  produk-db:
+    image: mysql:8.4
+    container_name: produk-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: produk_db
+      MYSQL_USER: produk_user
+      MYSQL_PASSWORD: produk_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - produk_data:/var/lib/mysql
+    networks:
+      - ecommerce-net
+
+  stock-db:
+    image: mysql:8.4
+    container_name: stock-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: stock_db
+      MYSQL_USER: stock_user
+      MYSQL_PASSWORD: stock_pass
+    ports:
+      - "3309:3306"
+    volumes:
+      - stock_data:/var/lib/mysql
+    networks:
+      - ecommerce-net
+
+  keranjang-db:
+    image: mongo:8
+    container_name: keranjang-db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: keranjang_user
+      MONGO_INITDB_ROOT_PASSWORD: keranjang_pass
+      MONGO_INITDB_DATABASE: keranjang_db
+    ports:
+      - "27019:27017"
+    volumes:
+      - keranjang_data:/data/db
+    networks:
+      - ecommerce-net
+
+  python-db:
+    image: postgres:17
+    container_name: python-db
+    environment:
+      POSTGRES_DB: analytics_db
+      POSTGRES_USER: analytics_user
+      POSTGRES_PASSWORD: analytics_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - python_data:/var/lib/postgresql/data
+    networks:
+      - ecommerce-net
+
+  # Services
+  produk-service:
+    build: ./produk-service
+    container_name: produk-service
+    ports:
+      - "3001:3001"
+    environment:
+      DB_HOST: produk-db
+      DB_USER: produk_user
+      DB_PASSWORD: produk_pass
+      DB_NAME: produk_db
+    depends_on:
+      - produk-db
+    networks:
+      - ecommerce-net
+
+  stock-service:
+    build: ./stock-service
+    container_name: stock-service
+    ports:
+      - "3004:3004"
+    environment:
+      DB_HOST: stock-db
+      DB_USER: stock_user
+      DB_PASSWORD: stock_pass
+      DB_NAME: stock_db
+    depends_on:
+      - stock-db
+    networks:
+      - ecommerce-net
+
+  keranjang-service:
+    build: ./keranjang-service
+    container_name: keranjang-service
+    ports:
+      - "8001:8000"
+    environment:
+      DB_CONNECTION: mongodb
+      DB_HOST: keranjang-db
+      DB_PORT: 27017
+      DB_DATABASE: keranjang_db
+      DB_USERNAME: keranjang_user
+      DB_PASSWORD: keranjang_pass
+      DB_AUTHENTICATION_DATABASE: admin
+    depends_on:
+      - keranjang-db
+    networks:
+      - ecommerce-net
+
+  python-service:
+    build: ./python-service
+    container_name: python-service
+    ports:
+      - "5000:5000"
+    environment:
+      DB_HOST: python-db
+      DB_NAME: analytics_db
+      DB_USER: analytics_user
+      DB_PASSWORD: analytics_pass
+      DB_PORT: 5432
+    depends_on:
+      - python-db
+    networks:
+      - ecommerce-net
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      PRODUK_URL: http://produk-service:3001
+      STOCK_URL: http://stock-service:3004
+      KERANJANG_URL: http://keranjang-service:8000
+      PYTHON_URL: http://python-service:5000
+    depends_on:
+      - produk-service
+      - stock-service
+      - keranjang-service
+      - python-service
+    networks:
+      - ecommerce-net
+
+networks:
+  ecommerce-net:
+    driver: bridge
+
+volumes:
+  produk_data:
+  stock_data:
+  keranjang_data:
+  python_data:
